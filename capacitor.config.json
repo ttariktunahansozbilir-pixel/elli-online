@@ -1,0 +1,7 @@
+{
+  "appId": "com.elligame.online",
+  "appName": "Elli",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": { "androidScheme": "https" }
+}
