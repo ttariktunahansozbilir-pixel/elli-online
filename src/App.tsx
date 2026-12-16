@@ -3,15 +3,16 @@ import { ensureAnonymousAuth } from './firebase';
 import { calculateBlockValue, calculateTableTotal, canPlaceOnBlock, getValidPlacements, MAX_BLOCKS } from './game/gameEngine';
 import { LangCode, LANGUAGES, STORE_PRODUCTS, TRANSLATIONS } from './game/i18n';
 import { ACHIEVEMENTS, BOARD_THEMES, getLevelInfo, getRankTier } from './game/progression';
-import { Card, GameState, UserProfile } from './game/types';
+import { Card, GameState, PrivateRoom, UserProfile } from './game/types';
 import {
-  executeGameMove, fetchGlobalLeaderboard, joinMatchmakingQueue, leaveMatchmakingQueue,
-  loadOrCreateUserProfile, openRewardChest, pingGamePresence, purchaseStoreProduct, recordMatchOutcome,
-  selectActiveTheme, sendQueueHeartbeat, subscribeGame, subscribeQueue, tryStartMatch, updateUserNickname
+  createPrivateRoom, executeGameMove, fetchGlobalLeaderboard, joinMatchmakingQueue, joinPrivateRoom,
+  leaveMatchmakingQueue, leavePrivateRoom, loadOrCreateUserProfile, openRewardChest, pingGamePresence,
+  purchaseStoreProductV2, recordMatchOutcome, selectActiveTheme, sendQueueHeartbeat, startPrivateRoomMatch,
+  subscribeGame, subscribePrivateRoom, subscribeQueue, tryStartMatch, updateUserNickname
 } from './services/gameService';
 import { soundFx } from './services/soundFx';
 
-type Screen = 'home' | 'waiting' | 'game';
+type Screen = 'home' | 'waiting' | 'room' | 'game';
 type LobbyTab = 'play' | 'chests' | 'shop' | 'rank' | 'badges';
 const formatCard = (card: Card) => (card.type === 'mult' ? `×${card.value}` : `${card.value}`);
 
@@ -34,6 +35,10 @@ export default function App() {
 
   const [queueCount, setQueueCount] = useState(1);
   const [waitSeconds, setWaitSeconds] = useState(15);
+  const [roomCodeInput, setRoomCodeInput] = useState('');
+  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
+  const [privateRoom, setPrivateRoom] = useState<PrivateRoom | null>(null);
+
   const [gameId, setGameId] = useState<string | null>(null);
   const [game, setGame] = useState<GameState | null>(null);
   const [turnSecondsLeft, setTurnSecondsLeft] = useState(15);
@@ -44,6 +49,10 @@ export default function App() {
   const [chestReward, setChestReward] = useState<string | null>(null);
   const [leaderboard, setLeaderboard] = useState<UserProfile[]>([]);
   const [matchResultSummary, setMatchResultSummary] = useState<{ rpDelta: number; xpDelta: number; newBadges: string[] } | null>(null);
+
+  const [matchesSinceAd, setMatchesSinceAd] = useState(0);
+  const [showAdInterstitial, setShowAdInterstitial] = useState(false);
+  const [adSkipCountdown, setAdSkipCountdown] = useState(4);
 
   const prevTotalRef = useRef<number>(0);
   const prevBlockCountRef = useRef<number>(0);
@@ -74,6 +83,15 @@ export default function App() {
   }, [screen, lobbyTab]);
 
   useEffect(() => {
+    if (!showAdInterstitial) return;
+    setAdSkipCountdown(4);
+    const timer = setInterval(() => {
+      setAdSkipCountdown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [showAdInterstitial]);
+
+  useEffect(() => {
     if (screen !== 'waiting' || !uid) return;
     setWaitSeconds(15);
     const unsubQueue = subscribeQueue(uid, (count, assignedGameId) => {
@@ -101,6 +119,18 @@ export default function App() {
     }, 1000);
     return () => { unsubQueue(); clearInterval(hbTimer); clearInterval(countdownTimer); };
   }, [screen, uid]);
+
+  useEffect(() => {
+    if (screen !== 'room' || !activeRoomCode) return;
+    return subscribePrivateRoom(activeRoomCode, (room) => {
+      setPrivateRoom(room);
+      if (room && room.status === 'started' && room.gameId) {
+        soundFx.playCollect();
+        setGameId(room.gameId);
+        setScreen('game');
+      }
+    });
+  }, [screen, activeRoomCode]);
 
   useEffect(() => {
     if (screen !== 'game' || !gameId) return;
@@ -174,10 +204,9 @@ export default function App() {
     return () => { if (botTimer) clearTimeout(botTimer); clearInterval(tick); };
   }, [screen, game, gameId, uid]);
 
-  const handleFindGame = async () => {
+  const syncNicknameProfile = async (): Promise<UserProfile | null> => {
     const clean = nickname.trim();
-    if (clean.length < 2 || !uid || !profile) return;
-    soundFx.playFlip();
+    if (clean.length < 2 || !uid || !profile) return null;
     localStorage.setItem('elli_nick', clean);
     await updateUserNickname(uid, clean);
     const updatedProf = { ...profile, nickname: clean };
@@ -185,8 +214,52 @@ export default function App() {
     prevTotalRef.current = 0;
     prevBlockCountRef.current = 0;
     setMatchResultSummary(null);
+    return updatedProf;
+  };
+
+  const handleFindGame = async () => {
+    const updatedProf = await syncNicknameProfile();
+    if (!updatedProf) return;
+    soundFx.playFlip();
     await joinMatchmakingQueue(updatedProf);
     setScreen('waiting');
+  };
+
+  const handleCreateRoom = async () => {
+    const updatedProf = await syncNicknameProfile();
+    if (!updatedProf) return;
+    soundFx.playFlip();
+    const code = await createPrivateRoom(updatedProf);
+    setActiveRoomCode(code);
+    setScreen('room');
+  };
+
+  const handleJoinRoom = async () => {
+    const updatedProf = await syncNicknameProfile();
+    if (!updatedProf || roomCodeInput.trim().length !== 4) return;
+    const ok = await joinPrivateRoom(roomCodeInput.trim(), updatedProf);
+    if (!ok) {
+      setToastText(`⚠️ ${t.roomNotFound}`);
+      return;
+    }
+    soundFx.playCollect();
+    setActiveRoomCode(roomCodeInput.trim());
+    setScreen('room');
+  };
+
+  const handleReturnLobbyAfterMatch = () => {
+    soundFx.playFlip();
+    setGame(null);
+    setGameId(null);
+    setActiveRoomCode(null);
+    setPrivateRoom(null);
+    setScreen('home');
+
+    const nextCount = matchesSinceAd + 1;
+    setMatchesSinceAd(nextCount);
+    if (!profile?.adsRemoved && nextCount % 2 === 0) {
+      setShowAdInterstitial(true);
+    }
   };
 
   const handleOpenChest = async () => {
@@ -218,6 +291,34 @@ export default function App() {
         </div>
       )}
 
+      {showAdInterstitial && (
+        <div className="ad-overlay">
+          <div className="ad-card">
+            <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--highlight)' }}>📺 {t.adBreakTitle}</div>
+            <div style={{ fontSize: 38, margin: '14px 0' }}>👑</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>{t.adBreakSub}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  setShowAdInterstitial(false);
+                  setLobbyTab('shop');
+                }}
+              >
+                🚫 {t.tabShop} (VIP)
+              </button>
+              <button
+                className="btn-secondary"
+                disabled={adSkipCountdown > 0}
+                onClick={() => setShowAdInterstitial(false)}
+              >
+                {adSkipCountdown > 0 ? `${t.skipAdIn} ${adSkipCountdown}${t.secUnit}` : t.skipAdBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {game?.status === 'finished' && (
         <div className="confetti-layer">
           {Array.from({ length: 28 }, (_, i) => (
@@ -235,7 +336,7 @@ export default function App() {
       )}
 
       <header className="top-bar">
-        <span className="brand">ELLİ 50 ⚡</span>
+        <span className="brand">ELLİ 50 {profile?.isVip ? '👑' : '⚡'}</span>
         <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
           <select className="lang-select" value={lang} onChange={(e) => setLang(e.target.value as LangCode)} aria-label="Language">
             {LANGUAGES.map((l) => (
@@ -250,7 +351,9 @@ export default function App() {
       {screen === 'home' && profile && (
         <div className="profile-banner">
           <div>
-            <div style={{ fontSize: 13, fontWeight: 900 }}>{t.level} {levelInfo.level} <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>({levelInfo.currentLevelXp}/250 XP)</span></div>
+            <div style={{ fontSize: 13, fontWeight: 900 }}>
+              {t.level} {levelInfo.level} <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>({levelInfo.currentLevelXp}/250 XP)</span>
+            </div>
             <div className="progress-track" style={{ width: 120, height: 6, marginTop: 4 }}>
               <div className="progress-fill" style={{ width: `${levelInfo.progressPct}%` }} />
             </div>
@@ -265,20 +368,43 @@ export default function App() {
       {screen === 'home' && (
         <>
           {lobbyTab === 'play' && (
-            <main style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1, justifyContent: 'center' }}>
-              <div className="panel" style={{ textAlign: 'center' }}>
-                <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 12 }}>
-                  <div className="hero-card c-x4" style={{ width: 48, height: 64, fontSize: 20, transform: 'rotate(-8deg)' }}>×4</div>
-                  <div className="hero-card c-high" style={{ width: 52, height: 68, fontSize: 22 }}>9</div>
-                  <div className="hero-card c-mid" style={{ width: 48, height: 64, fontSize: 20, transform: 'rotate(8deg)' }}>50</div>
-                </div>
-                <label style={{ fontWeight: 900, fontSize: 13, display: 'block', textAlign: 'start' }}>{t.playerName}</label>
-                <input className="input-lg" maxLength={16} placeholder="Kaptan50" value={nickname} onChange={(e) => setNickname(e.target.value)} />
-                <button className="btn-primary" style={{ marginTop: 12 }} disabled={!uid || nickname.trim().length < 2} onClick={handleFindGame}>
+            <main style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, justifyContent: 'center', overflowY: 'auto' }}>
+              <div className="panel" style={{ textAlign: 'center', padding: 12 }}>
+                <label style={{ fontWeight: 900, fontSize: 12, display: 'block', textAlign: 'start' }}>{t.playerName}</label>
+                <input className="input-lg" style={{ padding: 11 }} maxLength={16} placeholder="Kaptan50" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+                <button className="btn-primary" style={{ marginTop: 10, minHeight: 50 }} disabled={!uid || nickname.trim().length < 2} onClick={handleFindGame}>
                   ⚔️ {t.findMatch}
                 </button>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8, fontWeight: 700 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6, fontWeight: 700 }}>
                   {rankTier.icon} {rankTier.name} ({t.matchHint})
+                </div>
+              </div>
+
+              <div className="panel" style={{ padding: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 900, marginBottom: 8 }}>🤝 {t.friendsTitle}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <button className="btn-accent" style={{ minHeight: 46, fontSize: 14 }} disabled={!uid || nickname.trim().length < 2} onClick={handleCreateRoom}>
+                    ➕ {t.createRoom}
+                  </button>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <input
+                      className="input-lg"
+                      style={{ marginTop: 0, padding: 8, textAlign: 'center', fontSize: 14 }}
+                      maxLength={4}
+                      inputMode="numeric"
+                      placeholder={t.roomCodePlaceholder}
+                      value={roomCodeInput}
+                      onChange={(e) => setRoomCodeInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    />
+                    <button
+                      className="btn-secondary"
+                      style={{ minHeight: 46, width: 'auto', padding: '0 10px', fontSize: 13 }}
+                      disabled={!uid || roomCodeInput.length !== 4 || nickname.trim().length < 2}
+                      onClick={handleJoinRoom}
+                    >
+                      {t.joinRoom}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -348,7 +474,11 @@ export default function App() {
                 <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{t.shopSub}</div>
               </div>
               {STORE_PRODUCTS.map((prod) => {
-                const alreadyOwned = Boolean(prod.themeId && !prod.chestsGrant && profile.unlockedThemes.includes(prod.themeId));
+                const alreadyOwned =
+                  (prod.removesAds && !prod.chestsGrant && Boolean(profile.adsRemoved)) ||
+                  (prod.grantsVip && Boolean(profile.isVip)) ||
+                  Boolean(prod.themeId && !prod.chestsGrant && !prod.removesAds && profile.unlockedThemes.includes(prod.themeId));
+
                 return (
                   <div key={prod.sku} className="shop-item">
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -364,7 +494,12 @@ export default function App() {
                       onClick={async () => {
                         if (!uid || alreadyOwned) return;
                         soundFx.playWin();
-                        const nextProf = await purchaseStoreProduct(uid, prod.sku, prod.themeId, prod.chestsGrant);
+                        const nextProf = await purchaseStoreProductV2(uid, {
+                          themeId: prod.themeId,
+                          chestsGrant: prod.chestsGrant,
+                          removesAds: prod.removesAds,
+                          grantsVip: prod.grantsVip,
+                        });
                         if (nextProf) {
                           setProfile(nextProf);
                           setToastText(`✅ ${t.purchaseSuccess}`);
@@ -390,7 +525,7 @@ export default function App() {
                   const lv = getLevelInfo(item.xp ?? 0).level;
                   return (
                     <div key={item.uid} className={`leader-row ${item.uid === uid ? 'me' : ''}`}>
-                      <span>#{i + 1} {item.nickname} <span style={{ fontSize: 10, opacity: 0.75 }}>Lv.{lv}</span></span>
+                      <span>#{i + 1} {item.isVip ? '👑 ' : ''}{item.nickname} <span style={{ fontSize: 10, opacity: 0.75 }}>Lv.{lv}</span></span>
                       <span style={{ color: tier.color }}>{tier.icon} {item.rp} RP</span>
                     </div>
                   );
@@ -452,6 +587,48 @@ export default function App() {
         </main>
       )}
 
+      {screen === 'room' && activeRoomCode && (
+        <main style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1, justifyContent: 'center', textAlign: 'center' }}>
+          <div className="panel">
+            <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--highlight)' }}>🤝 {t.roomCodeLabel}</div>
+            <div className="room-code-display">{activeRoomCode}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 12 }}>{t.shareCodeHint}</div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
+              {Array.from({ length: 4 }, (_, idx) => {
+                const m = privateRoom?.members[idx];
+                return (
+                  <div key={idx} className={`leader-row ${m?.uid === uid ? 'me' : ''}`}>
+                    <span>{m ? `${m.isVip ? '👑 ' : '👤 '}${m.nickname}` : '🤖 Bot (Otomatik)'}</span>
+                    <span style={{ fontSize: 11, opacity: 0.8 }}>{m ? `${m.rp} RP` : 'Hazır'}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {privateRoom?.hostUid === uid ? (
+              <button className="btn-primary" onClick={() => startPrivateRoomMatch(activeRoomCode, uid)}>
+                🚀 {t.startRoomMatch}
+              </button>
+            ) : (
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--highlight)' }}>{t.waitingHost}</div>
+            )}
+          </div>
+
+          <button
+            className="btn-secondary"
+            onClick={async () => {
+              if (uid && activeRoomCode) await leavePrivateRoom(activeRoomCode, uid);
+              setActiveRoomCode(null);
+              setPrivateRoom(null);
+              setScreen('home');
+            }}
+          >
+            {t.cancel}
+          </button>
+        </main>
+      )}
+
       {screen === 'game' && game && (
         <>
           <section className="players-grid">
@@ -460,7 +637,7 @@ export default function App() {
               const pTier = getRankTier(p.rp ?? 0);
               return (
                 <div key={p.uid} className={`player-chip ${active ? 'active' : ''}`}>
-                  <div className="player-name">{pTier.icon} {p.nickname}</div>
+                  <div className="player-name">{p.isVip ? '👑' : pTier.icon} {p.nickname}</div>
                   <div className={`player-sub ${active && turnSecondsLeft <= 5 ? 'timer-urgent' : ''}`}>
                     {active ? `🔥 ${turnSecondsLeft}${t.secUnit}` : `${p.hand.length} ${t.cardsUnit}`}
                   </div>
@@ -591,15 +768,7 @@ export default function App() {
                   {matchResultSummary.rpDelta >= 0 ? `+${matchResultSummary.rpDelta}` : matchResultSummary.rpDelta} RP • +{matchResultSummary.xpDelta} XP
                 </div>
               )}
-              <button
-                className="btn-primary"
-                onClick={() => {
-                  soundFx.playFlip();
-                  setGame(null);
-                  setGameId(null);
-                  setScreen('home');
-                }}
-              >
+              <button className="btn-primary" onClick={handleReturnLobbyAfterMatch}>
                 🏠 {t.backLobby}
               </button>
             </section>

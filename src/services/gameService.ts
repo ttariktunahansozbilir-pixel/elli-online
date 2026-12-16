@@ -455,3 +455,133 @@ export async function startPrivateRoomMatch(code: string, hostUid: string): Prom
 
   return started ? gameId : null;
 }
+
+import { PrivateRoom } from '../game/types';
+
+export async function purchaseStoreProductV2(
+  uid: string,
+  opts: { themeId?: string; chestsGrant?: number; removesAds?: boolean; grantsVip?: boolean }
+): Promise<UserProfile | null> {
+  const ref = doc(db, 'players', uid);
+  let updatedProfile: UserProfile | null = null;
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const p = snap.data() as UserProfile;
+    const nextThemes = [...(p.unlockedThemes || ['default'])];
+    if (opts.themeId && !nextThemes.includes(opts.themeId)) nextThemes.push(opts.themeId);
+    const updated: UserProfile = {
+      ...p,
+      unlockedThemes: nextThemes,
+      activeTheme: opts.themeId ?? p.activeTheme,
+      chestsAvailable: (p.chestsAvailable ?? 0) + (opts.chestsGrant ?? 0),
+      adsRemoved: Boolean(p.adsRemoved || opts.removesAds),
+      isVip: Boolean(p.isVip || opts.grantsVip),
+      updatedAt: Date.now(),
+    };
+    tx.set(ref, updated);
+    updatedProfile = updated;
+  });
+  return updatedProfile;
+}
+
+export async function createPrivateRoom(profile: UserProfile): Promise<string> {
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  const { level } = getLevelInfo(profile.xp);
+  const room: PrivateRoom = {
+    code,
+    hostUid: profile.uid,
+    status: 'waiting',
+    gameId: null,
+    members: [{ uid: profile.uid, nickname: profile.nickname, rp: profile.rp, level, isVip: profile.isVip }],
+    createdAt: Date.now(),
+  };
+  await setDoc(doc(db, 'rooms', code), room);
+  return code;
+}
+
+export async function joinPrivateRoom(code: string, profile: UserProfile): Promise<boolean> {
+  const cleanCode = code.trim();
+  const ref = doc(db, 'rooms', cleanCode);
+  const { level } = getLevelInfo(profile.xp);
+  let ok = false;
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const room = snap.data() as PrivateRoom;
+    if (room.status !== 'waiting') return;
+    const alreadyIn = room.members.some((m) => m.uid === profile.uid);
+    if (!alreadyIn && room.members.length >= 4) return;
+    const nextMembers = alreadyIn
+      ? room.members.map((m) => (m.uid === profile.uid ? { ...m, nickname: profile.nickname, rp: profile.rp, level, isVip: profile.isVip } : m))
+      : [...room.members, { uid: profile.uid, nickname: profile.nickname, rp: profile.rp, level, isVip: profile.isVip }];
+    tx.update(ref, { members: nextMembers });
+    ok = true;
+  });
+  return ok;
+}
+
+export function subscribePrivateRoom(code: string, onRoom: (room: PrivateRoom | null) => void) {
+  return onSnapshot(doc(db, 'rooms', code), (snap) => {
+    onRoom(snap.exists() ? (snap.data() as PrivateRoom) : null);
+  });
+}
+
+export async function leavePrivateRoom(code: string, uid: string): Promise<void> {
+  const ref = doc(db, 'rooms', code);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const room = snap.data() as PrivateRoom;
+    const remaining = room.members.filter((m) => m.uid !== uid);
+    if (remaining.length === 0) tx.delete(ref);
+    else tx.update(ref, { members: remaining, hostUid: room.hostUid === uid ? remaining[0].uid : room.hostUid });
+  }).catch(() => {});
+}
+
+export async function startPrivateRoomMatch(code: string, hostUid: string): Promise<string | null> {
+  const ref = doc(db, 'rooms', code);
+  const now = Date.now();
+  const gameId = `priv_${code}_${now}`;
+  let started = false;
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const room = snap.data() as PrivateRoom;
+    if (room.hostUid !== hostUid || room.status !== 'waiting') return;
+
+    const avgRp = Math.round(room.members.reduce((s, m) => s + (m.rp ?? 0), 0) / Math.max(1, room.members.length));
+    const players: PlayerState[] = room.members.map((m) => ({
+      uid: m.uid, nickname: m.nickname, isBot: false, hand: [], total: 0, lastSeen: now, rp: m.rp, level: m.level, isVip: m.isVip,
+    }));
+
+    let botIdx = 0;
+    while (players.length < 4) {
+      players.push({
+        uid: `bot_${botIdx + 1}_${now}`,
+        nickname: BOT_NAMES[botIdx % BOT_NAMES.length],
+        isBot: true,
+        hand: [],
+        total: 0,
+        lastSeen: now,
+        rp: avgRp,
+        level: 1,
+      });
+      botIdx++;
+    }
+
+    const newGame: GameState = {
+      id: gameId, status: 'playing', playerIds: players.map((p) => p.uid), players, deck: createDeck(), blocks: [],
+      turnIndex: 0, turnDeadline: now + TURN_DURATION_MS, pendingCard: null, winnerUid: null,
+      lastEvent: { id: `priv_${now}`, text: `🤝 Özel Oda #${code} Başladı!`, timestamp: now },
+      updatedAt: now, avgRp, isPrivate: true,
+    };
+
+    tx.set(doc(db, 'games', gameId), newGame);
+    tx.update(ref, { status: 'started', gameId });
+    started = true;
+  });
+
+  return started ? gameId : null;
+}
