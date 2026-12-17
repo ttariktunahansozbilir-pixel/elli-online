@@ -319,3 +319,157 @@ body { background: var(--bg-outer); font-family: -apple-system, BlinkMacSystemFo
   width: 100%; max-width: 340px; background: var(--bg-card); border: 2px solid var(--highlight);
   border-radius: 18px; padding: 20px; text-align: center;
 }
+
+/* === v1.3: GERÇEKÇİ MASA ÖRTÜLERİ & ANİMASYON PAKETİ === */
+
+/* Çuha / Kadife Masa Örtüsü Dokuları */
+.mobile-shell {
+  position: relative;
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.55);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0),
+    radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 70%, #020617 100%);
+  background-size: 16px 16px, 100% 100%;
+}
+
+.theme-emerald {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0),
+    radial-gradient(circle at 50% 35%, #065f46 0%, #064e3b 55%, #022c22 100%) !important;
+  background-size: 14px 14px, 100% 100% !important;
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.65), inset 0 0 0 6px #451a03 !important;
+}
+
+.theme-royal {
+  background-image:
+    radial-gradient(rgba(251, 191, 36, 0.06) 1px, transparent 0),
+    radial-gradient(circle at 50% 35%, #5b21b6 0%, #2e1065 60%, #090d16 100%) !important;
+  background-size: 18px 18px, 100% 100% !important;
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.7), inset 0 0 0 5px rgba(251, 191, 36, 0.35) !important;
+}
+
+.theme-inferno {
+  background-image:
+    radial-gradient(rgba(251, 146, 60, 0.07) 1px, transparent 0),
+    radial-gradient(circle at 50% 35%, #9a3412 0%, #450a0a 65%, #140303 100%) !important;
+  background-size: 14px 14px, 100% 100% !important;
+  box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.75), inset 0 0 0 5px rgba(245, 158, 11, 0.45) !important;
+}
+
+/* Gerçek Kart Atma & Çarpma Efekti */
+@keyframes cardSlam {
+  0% {
+    opacity: 0;
+    transform: translateY(-42px) scale(1.45) rotate(-14deg);
+    filter: brightness(1.4);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(3px) scale(0.94) rotate(2deg);
+    filter: brightness(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
+.mini-card {
+  animation: cardSlam 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+/* Çarpan Kartları (×2, ×4) Parlama & Şok Dalgası */
+@keyframes multGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(251, 191, 36, 0.55), 0 3px 8px rgba(0, 0, 0, 0.45); }
+  50% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.95), 0 0 28px rgba(244, 63, 94, 0.55); }
+}
+
+.mini-card.c-x2, .mini-card.c-x4,
+.hero-card.c-x2, .hero-card.c-x4 {
+  animation: cardSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1), multGlow 1.6s infinite ease-in-out;
+}
+
+/* Desteden Kart Çekiş (3D Flip + Pop) */
+@keyframes heroCardFlip {
+  0% { transform: perspective(600px) rotateY(90deg) scale(0.6) translateY(30px); opacity: 0; }
+  60% { transform: perspective(600px) rotateY(-12deg) scale(1.12) translateY(-6px); opacity: 1; }
+  100% { transform: perspective(600px) rotateY(0deg) scale(1) translateY(0); opacity: 1; }
+}
+
+.hero-card {
+  animation: heroCardFlip 0.46s cubic-bezier(0.17, 0.89, 0.32, 1.28) !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.4) !important;
+}
+
+/* Masa Bloğu Seçilebilir Parlama & Basılma Hissiyatı */
+.block-slot {
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+}
+
+.block-slot.filled {
+  background: rgba(15, 23, 42, 0.42);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+.block-slot.selectable:active {
+  transform: scale(0.93);
+}
+
+@keyframes slotPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.65); }
+  50% { box-shadow: 0 0 14px 3px rgba(251, 191, 36, 0.9); }
+}
+
+.block-slot.selectable {
+  border-color: #fbbf24 !important;
+  animation: slotPulse 1.1s infinite ease-in-out;
+}
+
+/* Sandık Açma Şarj / Titreme & Patlama Animasyonu */
+@keyframes chestShakeHard {
+  0% { transform: scale(1) rotate(0deg); }
+  15% { transform: scale(1.08) rotate(-8deg); }
+  30% { transform: scale(1.14) rotate(8deg); }
+  45% { transform: scale(1.18) rotate(-10deg); }
+  60% { transform: scale(1.22) rotate(10deg); }
+  75% { transform: scale(1.28) rotate(-6deg); filter: brightness(1.5); }
+  100% { transform: scale(1.35) rotate(0deg); filter: brightness(2); }
+}
+
+.chest-box.opening {
+  animation: chestShakeHard 0.85s ease-in-out forwards !important;
+}
+
+@keyframes rewardPopIn {
+  0% { transform: scale(0.2) translateY(25px); opacity: 0; }
+  70% { transform: scale(1.12) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.reward-burst-card {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(234, 88, 12, 0.28));
+  border: 2px solid #fbbf24;
+  color: #fef08a;
+  font-weight: 900;
+  font-size: 15px;
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.45);
+  animation: rewardPopIn 0.45s cubic-bezier(0.17, 0.89, 0.32, 1.28);
+}
+
+/* Elindeki Kartların Kayarak Gelmesi */
+@keyframes pillSlide {
+  from { opacity: 0; transform: translateX(12px) scale(0.8); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.hand-pill {
+  animation: pillSlide 0.28s ease backwards;
+}

@@ -47,6 +47,7 @@ export default function App() {
   const [floatingPopup, setFloatingPopup] = useState<{ id: number; text: string; bust?: boolean } | null>(null);
   const [lastShownEventId, setLastShownEventId] = useState<string | null>(null);
   const [chestReward, setChestReward] = useState<string | null>(null);
+  const [isOpeningChest, setIsOpeningChest] = useState(false);
   const [leaderboard, setLeaderboard] = useState<UserProfile[]>([]);
   const [matchResultSummary, setMatchResultSummary] = useState<{ rpDelta: number; xpDelta: number; newBadges: string[] } | null>(null);
 
@@ -263,13 +264,19 @@ export default function App() {
   };
 
   const handleOpenChest = async () => {
-    if (!uid) return;
-    soundFx.playWin();
-    const res = await openRewardChest(uid);
-    if (res) {
-      setProfile(res.profile);
-      setChestReward(res.rewardLabel);
-    }
+    if (!uid || isOpeningChest) return;
+    setChestReward(null);
+    setIsOpeningChest(true);
+    soundFx.playFlip();
+    setTimeout(async () => {
+      const res = await openRewardChest(uid);
+      setIsOpeningChest(false);
+      if (res) {
+        soundFx.playWin();
+        setProfile(res.profile);
+        setChestReward(res.rewardLabel);
+      }
+    }, 850);
   };
 
   const me = useMemo(() => game?.players.find((p) => p.uid === uid) ?? null, [game, uid]);
@@ -426,14 +433,14 @@ export default function App() {
             <main style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, overflowY: 'auto' }}>
               <div className="panel" style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--highlight)' }}>🎁 {t.chestTitle}</div>
-                <div className="chest-box">🧰</div>
+                <div className={`chest-box ${isOpeningChest ? "opening" : ""}`}>🧰</div>
                 <div style={{ fontSize: 14, fontWeight: 800 }}>{t.chestsAvail}: <span style={{ color: '#fbbf24' }}>{profile.chestsAvailable}</span></div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 10px' }}>{t.chestDesc}</div>
-                <button className="btn-accent" disabled={profile.chestsAvailable <= 0} onClick={handleOpenChest}>
+                <button className="btn-accent" disabled={profile.chestsAvailable <= 0 || isOpeningChest} onClick={handleOpenChest}>
                   {profile.chestsAvailable > 0 ? `✨ ${t.openChest}` : t.waitChest}
                 </button>
                 {chestReward && (
-                  <div style={{ marginTop: 10, padding: 8, borderRadius: 10, background: 'rgba(251,191,36,0.2)', fontWeight: 900, color: '#fbbf24', fontSize: 14 }}>
+                  <div className="reward-burst-card">
                     {chestReward}
                   </div>
                 )}
