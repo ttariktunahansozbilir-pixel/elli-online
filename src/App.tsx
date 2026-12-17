@@ -1,6 +1,6 @@
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ensureAnonymousAuth } from './firebase';
+import { auth, ensureAnonymousAuth, loginWithEmail, logoutAccount, registerWithEmail, signInWithGoogleAccount } from './firebase';
 import { calculateBlockValue, calculateTableTotal, canPlaceOnBlock, getValidPlacements, MAX_BLOCKS } from './game/gameEngine';
 import { LangCode, LANGUAGES, STORE_PRODUCTS, TRANSLATIONS } from './game/i18n';
 import { ACHIEVEMENTS, BOARD_THEMES, getLevelInfo, getRankTier } from './game/progression';
@@ -33,6 +33,12 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [lobbyTab, setLobbyTab] = useState<LobbyTab>('play');
   const [showRules, setShowRules] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("register");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPass, setAuthPass] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   const [queueCount, setQueueCount] = useState(1);
   const [waitSeconds, setWaitSeconds] = useState(15);
@@ -76,6 +82,7 @@ export default function App() {
   useEffect(() => {
     ensureAnonymousAuth().then(async (userId) => {
       setUid(userId);
+      setUserEmail(auth.currentUser?.isAnonymous ? null : (auth.currentUser?.email || null));
       const prof = await loadOrCreateUserProfile(userId, localStorage.getItem('elli_nick') || 'Oyuncu');
       setProfile(prof);
       if (prof.nickname) setNickname(prof.nickname);
@@ -322,6 +329,101 @@ export default function App() {
         </div>
       )}
 
+      
+      {showAuthModal && (
+        <div className="ad-overlay" style={{ zIndex: 100 }}>
+          <div className="ad-card" style={{ textAlign: "left" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <span style={{ fontSize: 15, fontWeight: 900, color: "var(--highlight)" }}>
+                {userEmail ? "👤 Hesabım" : authMode === "register" ? "🔑 Hesap Oluştur" : "🔑 Giriş Yap"}
+              </span>
+              <button className="icon-btn" onClick={() => setShowAuthModal(false)}>✕</button>
+            </div>
+            {userEmail ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Bağlı hesap: <b>{userEmail}</b></div>
+                <div style={{ fontSize: 11, color: "#10b981" }}>✅ RP, temalar ve satın alımların güvende.</div>
+                <button
+                  className="btn-secondary"
+                  onClick={async () => {
+                    const nextUid = await logoutAccount();
+                    setUid(nextUid);
+                    setUserEmail(null);
+                    const prof = await loadOrCreateUserProfile(nextUid, "Oyuncu");
+                    setProfile(prof);
+                    setShowAuthModal(false);
+                  }}
+                >Çıkış Yap</button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <button
+                  className="btn-accent"
+                  onClick={async () => {
+                    try {
+                      setAuthError(null);
+                      const u = await signInWithGoogleAccount();
+                      setUid(u.uid);
+                      setUserEmail(u.email || "Google Hesabı");
+                      const prof = await loadOrCreateUserProfile(u.uid, u.displayName || nickname);
+                      setProfile(prof);
+                      setShowAuthModal(false);
+                    } catch (e: any) {
+                      setAuthError(e?.message || "Google girişi başarısız.");
+                    }
+                  }}
+                >🌐 Google ile Devam Et</button>
+
+                <div style={{ textAlign: "center", fontSize: 11, opacity: 0.6, margin: "4px 0" }}>— veya e-posta ile —</div>
+
+                <input
+                  className="input-lg"
+                  style={{ marginTop: 0, padding: 10, fontSize: 14 }}
+                  type="email"
+                  placeholder="E-posta adresin"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                />
+                <input
+                  className="input-lg"
+                  style={{ marginTop: 0, padding: 10, fontSize: 14 }}
+                  type="password"
+                  placeholder="Şifre (en az 6 karakter)"
+                  value={authPass}
+                  onChange={(e) => setAuthPass(e.target.value)}
+                />
+                {authError && <div style={{ fontSize: 11, color: "#ef4444" }}>{authError}</div>}
+                <button
+                  className="btn-primary"
+                  onClick={async () => {
+                    try {
+                      setAuthError(null);
+                      const u = authMode === "register"
+                        ? await registerWithEmail(authEmail.trim(), authPass)
+                        : await loginWithEmail(authEmail.trim(), authPass);
+                      setUid(u.uid);
+                      setUserEmail(u.email || authEmail.trim());
+                      const prof = await loadOrCreateUserProfile(u.uid, nickname);
+                      setProfile(prof);
+                      setShowAuthModal(false);
+                    } catch (e: any) {
+                      setAuthError(e?.message || "İşlem başarısız.");
+                    }
+                  }}
+                >{authMode === "register" ? "Hesabı Kaydet" : "Giriş Yap"}</button>
+                <button
+                  className="icon-btn"
+                  style={{ textAlign: "center", marginTop: 4 }}
+                  onClick={() => { setAuthError(null); setAuthMode(authMode === "register" ? "login" : "register"); }}
+                >
+                  {authMode === "register" ? "Zaten hesabım var, giriş yap" : "Hesabım yok, kayıt ol"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {showAdInterstitial && (
         <div className="ad-overlay">
           <div className="ad-card">
@@ -374,6 +476,7 @@ export default function App() {
               <option key={l.code} value={l.code}>{l.flag} {l.code.toUpperCase()}</option>
             ))}
           </select>
+          {screen === 'home' && <button className="icon-btn" onClick={() => { setAuthError(null); setShowAuthModal(true); }}>{userEmail ? "👤" : "🔑"}</button>}
           {screen === 'home' && <button className="icon-btn" onClick={() => setShowRules((v) => !v)}>{showRules ? t.close : `📜 ${t.rules}`}</button>}
           <button className="icon-btn" onClick={() => setTheme((th) => (th === 'dark' ? 'light' : 'dark'))}>{theme === 'dark' ? '☀️' : '🌙'}</button>
         </div>
