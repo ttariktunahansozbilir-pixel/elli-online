@@ -564,7 +564,7 @@ export default function App() {
                 <div style={{ fontSize: 14, fontWeight: 800 }}>{t.chestsAvail}: <span style={{ color: '#fbbf24' }}>{profile.chestsAvailable}</span></div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 10px' }}>{t.chestDesc}</div>
                 <button className="btn-accent" disabled={profile.chestsAvailable <= 0 || isOpeningChest} onClick={handleOpenChest}>
-                  {profile.chestsAvailable > 0 ? `✨ ${t.openChest}` : t.waitChest}
+                  {profile.chestsAvailable > 0 ? `✨ ${t.openChest} (${profile.chestsAvailable})` : t.waitChest}
                 </button>
                 {chestReward && (
                   <div className="reward-burst-card">
@@ -577,7 +577,7 @@ export default function App() {
                 <div style={{ fontSize: 13, fontWeight: 900 }}>🎨 {t.themesTitle}</div>
                 <div className="theme-grid">
                   {BOARD_THEMES.map((item) => {
-                    const unlocked = profile.unlockedThemes.includes(item.id);
+                    const unlocked = Array.isArray(profile.unlockedThemes) ? profile.unlockedThemes.includes(item.id) : item.id === "default";
                     const selected = profile.activeTheme === item.id;
                     return (
                       <button

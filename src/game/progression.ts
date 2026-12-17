@@ -38,11 +38,15 @@ export interface BoardTheme {
   rarity: string;
 }
 
-export const BOARD_THEMES: BoardTheme[] = [
-  { id: 'default', name: 'Gece Mavisi', preview: 'linear-gradient(135deg, #1e1b4b, #0f172a)', rarity: 'Başlangıç' },
-  { id: 'emerald', name: 'Zümrüt Masa', preview: 'linear-gradient(135deg, #064e3b, #022c22)', rarity: 'Nadir' },
-  { id: 'royal', name: 'Kraliyet Moru', preview: 'linear-gradient(135deg, #4c1d95, #1e1b4b)', rarity: 'Destansı' },
-  { id: 'inferno', name: 'Altın Alev', preview: 'linear-gradient(135deg, #7c2d12, #450a0a)', rarity: 'Efsanevi' },
+export const BOARD_THEMES = [
+  { id: "default", name: "Klasik Çuha", rarity: "Standart", preview: "linear-gradient(135deg, #1d735a, #08291f)" },
+  { id: "emerald", name: "Zümrüt Masa", rarity: "Nadir", preview: "linear-gradient(135deg, #059669, #022c22)" },
+  { id: "royal", name: "Kraliyet Moru", rarity: "Destansı", preview: "linear-gradient(135deg, #7e22ce, #160229)" },
+  { id: "inferno", name: "Altın Alev", rarity: "Efsanevi", preview: "linear-gradient(135deg, #b91c1c, #1c0202)" },
+  { id: "snow", name: "Kar & Buz", rarity: "Destansı", preview: "linear-gradient(135deg, #e0f2fe, #38bdf8)" },
+  { id: "ocean", name: "Okyanus Sedef", rarity: "Nadir", preview: "linear-gradient(135deg, #0ea5e9, #0c4a6e)" },
+  { id: "sakura", name: "Kiraz Çiçeği", rarity: "Destansı", preview: "linear-gradient(135deg, #fbcfe8, #9d174d)" },
+  { id: "midnight", name: "Gece Altını", rarity: "Efsanevi", preview: "linear-gradient(135deg, #1e293b, #020617)" },
 ];
 
 export interface AchievementDef {
