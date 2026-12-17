@@ -1,3 +1,4 @@
+import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ensureAnonymousAuth } from './firebase';
 import { calculateBlockValue, calculateTableTotal, canPlaceOnBlock, getValidPlacements, MAX_BLOCKS } from './game/gameEngine';
@@ -55,7 +56,7 @@ export default function App() {
   const [leaderboard, setLeaderboard] = useState<UserProfile[]>([]);
   const [matchResultSummary, setMatchResultSummary] = useState<{ rpDelta: number; xpDelta: number; newBadges: string[] } | null>(null);
 
-  const [matchesSinceAd, setMatchesSinceAd] = useState(0);
+  const [matchesSinceAd, setMatchesSinceAd] = useState<number>(() => Number(localStorage.getItem("elli_matches_ad") || 0));
   const [showAdInterstitial, setShowAdInterstitial] = useState(false);
   const [adSkipCountdown, setAdSkipCountdown] = useState(4);
 
@@ -143,7 +144,7 @@ export default function App() {
       setGame(g);
 
       const totalCardsOnBoard = g.blocks.reduce((acc, b) => acc + b.cards.length, 0);
-      if (totalCardsOnBoard > prevBlockCountRef.current) soundFx.playPlace();
+      if (totalCardsOnBoard > prevBlockCountRef.current) soundFx.playPlace(); Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
       prevBlockCountRef.current = totalCardsOnBoard;
 
       const myData = g.players.find((p) => p.uid === uid);
@@ -153,7 +154,7 @@ export default function App() {
           soundFx.playCollect();
           setFloatingPopup({ id: Date.now(), text: `+${diff}` });
         } else if (prevTotalRef.current > 0 && myData.total === 0) {
-          soundFx.playBust();
+          soundFx.playBust(); Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {});
           setFloatingPopup({ id: Date.now(), text: '> 50! (0)', bust: true });
         }
         prevTotalRef.current = myData.total;
@@ -267,7 +268,7 @@ export default function App() {
     setScreen('home');
 
     const nextCount = matchesSinceAd + 1;
-    setMatchesSinceAd(nextCount);
+    setMatchesSinceAd(nextCount); localStorage.setItem("elli_matches_ad", String(nextCount));
     if (!profile?.adsRemoved && nextCount % 2 === 0) {
       setShowAdInterstitial(true);
     }
@@ -294,6 +295,14 @@ export default function App() {
   const validTargets = useMemo(() => (!game?.pendingCard || !isMyTurn ? [] : getValidPlacements(game.blocks, game.pendingCard)), [game, isMyTurn]);
   const canOpenNewBlock = validTargets.some((target) => target.kind === 'new');
   const tableTotal = useMemo(() => (game ? calculateTableTotal(game.blocks) : 0), [game]);
+  const deckStats = useMemo(() => {
+    if (!game) return { x2: 0, x4: 0, high: 0 };
+    return {
+      x2: game.deck.filter((c) => c.type === "mult" && c.value === 2).length,
+      x4: game.deck.filter((c) => c.type === "mult" && c.value === 4).length,
+      high: game.deck.filter((c) => c.type === "number" && c.value >= 7).length,
+    };
+  }, [game]);
 
   const rankTier = useMemo(() => getRankTier(profile?.rp ?? 0), [profile?.rp]);
   const levelInfo = useMemo(() => getLevelInfo(profile?.xp ?? 0), [profile?.xp]);
@@ -618,7 +627,7 @@ export default function App() {
                 const m = privateRoom?.members[idx];
                 return (
                   <div key={idx} className={`leader-row ${m?.uid === uid ? 'me' : ''}`}>
-                    <span>{m ? `${m.isVip ? '👑 ' : '👤 '}${m.nickname}` : '🤖 Bot (Otomatik)'}</span>
+                    <span>{m ? `${m.isVip ? '👑 ' : '👤 '}${m.nickname}` : '🤖 Bot'}</span>
                     <span style={{ fontSize: 11, opacity: 0.8 }}>{m ? `${m.rp} RP` : 'Hazır'}</span>
                   </div>
                 );
@@ -731,6 +740,11 @@ export default function App() {
                 <span style={{ fontSize: 19, fontWeight: 900 }}>
                   {t.myTotal}: <span style={{ color: me.total >= 40 ? '#fbbf24' : '#10b981' }}>{me.total}</span> / 50
                 </span>
+              </div>
+              <div className="deck-counter-bar">
+                <span className="deck-pill">×2: <b>{deckStats.x2}</b></span>
+                <span className="deck-pill">×4: <b>{deckStats.x4}</b></span>
+                <span className="deck-pill">7–9: <b>{deckStats.high}</b></span>
               </div>
               <div className="progress-track">
                 <div
