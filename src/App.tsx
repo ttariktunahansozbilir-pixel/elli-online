@@ -47,6 +47,8 @@ export default function App() {
   const [floatingPopup, setFloatingPopup] = useState<{ id: number; text: string; bust?: boolean } | null>(null);
   const [lastShownEventId, setLastShownEventId] = useState<string | null>(null);
   const [chestReward, setChestReward] = useState<string | null>(null);
+  const [activeEmotePopup, setActiveEmotePopup] = useState<string | null>(null);
+  const [ownedSkus, setOwnedSkus] = useState<string[]>(() => JSON.parse(localStorage.getItem("elli_owned_skus") || "[]"));
   const [isOpeningChest, setIsOpeningChest] = useState(false);
   const [leaderboard, setLeaderboard] = useState<UserProfile[]>([]);
   const [matchResultSummary, setMatchResultSummary] = useState<{ rpDelta: number; xpDelta: number; newBadges: string[] } | null>(null);
@@ -287,11 +289,12 @@ export default function App() {
 
   const rankTier = useMemo(() => getRankTier(profile?.rp ?? 0), [profile?.rp]);
   const levelInfo = useMemo(() => getLevelInfo(profile?.xp ?? 0), [profile?.xp]);
-  const boardThemeClass = profile?.activeTheme && profile.activeTheme !== 'default' ? `theme-${profile.activeTheme}` : '';
+  const boardThemeClass = [profile?.activeTheme && profile.activeTheme !== 'default' ? `theme-${profile.activeTheme}` : '', ownedSkus.includes('elli_skin_gold') ? 'skin-gold' : ownedSkus.includes('elli_skin_neon') ? 'skin-neon' : ''].filter(Boolean).join(' ');
 
   return (
     <div className={`mobile-shell ${boardThemeClass}`}>
       {toastText && <div className="toast-banner">{toastText}</div>}
+      {activeEmotePopup && <div className="emote-toast">{activeEmotePopup}</div>}
       {floatingPopup && (
         <div key={floatingPopup.id} className={`floating-score ${floatingPopup.bust ? 'bust' : ''}`}>
           {floatingPopup.text}
@@ -484,7 +487,7 @@ export default function App() {
                 const alreadyOwned =
                   (prod.removesAds && !prod.chestsGrant && Boolean(profile.adsRemoved)) ||
                   (prod.grantsVip && Boolean(profile.isVip)) ||
-                  Boolean(prod.themeId && !prod.chestsGrant && !prod.removesAds && profile.unlockedThemes.includes(prod.themeId));
+                  ownedSkus.includes(prod.sku) || Boolean(prod.themeId && !prod.chestsGrant && !prod.removesAds && profile.unlockedThemes.includes(prod.themeId));
 
                 return (
                   <div key={prod.sku} className="shop-item">
@@ -509,7 +512,7 @@ export default function App() {
                         });
                         if (nextProf) {
                           setProfile(nextProf);
-                          setToastText(`✅ ${t.purchaseSuccess}`);
+                          const nextSkus = Array.from(new Set([...ownedSkus, prod.sku])); setOwnedSkus(nextSkus); localStorage.setItem("elli_owned_skus", JSON.stringify(nextSkus)); setToastText(`✅ ${t.purchaseSuccess}`);
                         }
                       }}
                     >
@@ -740,6 +743,21 @@ export default function App() {
             </section>
           )}
 
+          {game.status === 'playing' && (
+            <div className="emote-bar">
+              {["😂","🔥","😱","🧮","👑"].map((em) => (
+                <button
+                  key={em}
+                  className="emote-btn"
+                  onClick={() => {
+                    soundFx.playFlip();
+                    setActiveEmotePopup(em);
+                    setTimeout(() => setActiveEmotePopup(null), 1100);
+                  }}
+                >{em}</button>
+              ))}
+            </div>
+          )}
           {game.status === 'playing' ? (
             <section className="action-row">
               <button

@@ -155,6 +155,42 @@ export interface StoreProduct {
 
 export const STORE_PRODUCTS: StoreProduct[] = [
   {
+    sku: "elli_emotes_pro",
+    icon: "😂",
+    title: { tr: "Animasyonlu Emoji Paketi", en: "Animated Emote Pack", de: "Animierte Emotes", es: "Pack de Emotes", ar: "حزمة الإيموجي المتحركة" },
+    desc: { tr: "Maçta fırlatılabilir 😂🔥😱🧮👑 tepkileri", en: "Send 😂🔥😱🧮👑 reactions in-game", de: "Sende 😂🔥😱🧮👑 Reaktionen im Spiel", es: "Envía 😂🔥😱🧮👑 en la partida", ar: "أرسل 😂🔥😱🧮👑 داخل المباراة" },
+    priceDisplay: { tr: "₺39,99", en: "$1.49", de: "1,49 €", es: "1,49 €", ar: "$1.49" },
+  },
+  {
+    sku: "elli_skin_neon",
+    icon: "💎",
+    title: { tr: "Neon Cyberpunk Kartları", en: "Neon Cyberpunk Cards", de: "Neon Cyberpunk Karten", es: "Cartas Neón Cyberpunk", ar: "بطاقات نيون سايبر بانك" },
+    desc: { tr: "Parlayan neon kenarlı özel kart kaplaması", en: "Glowing neon border card skin", de: "Leuchtendes Neon-Kartendesign", es: "Aspecto de cartas neón brillante", ar: "تصميم بطاقات نيون مضيء" },
+    priceDisplay: { tr: "₺49,99", en: "$1.99", de: "1,99 €", es: "1,99 €", ar: "$1.99" },
+  },
+  {
+    sku: "elli_skin_gold",
+    icon: "✨",
+    title: { tr: "Altın Varaklı Kart Seti", en: "Royal Gold Card Skin", de: "Königliches Gold-Kartenset", es: "Cartas Oro Real", ar: "طقم البطاقات الذهبية" },
+    desc: { tr: "Lüks altın çerçeveli kart tasarımı", en: "Luxury gold-framed card deck", de: "Luxuriöses goldenes Kartendeck", es: "Mazo de lujo con bordes dorados", ar: "بطاقات فاخرة بإطار ذهبي" },
+    priceDisplay: { tr: "₺59,99", en: "$2.49", de: "2,49 €", es: "2,49 €", ar: "$2.49" },
+  },
+  {
+    sku: "elli_fx_thunder",
+    icon: "⚡",
+    title: { tr: "Şimşek Zafer Efekti", en: "Thunder Finisher FX", de: "Donner-Siegeseffekt", es: "Efecto Trueno Final", ar: "تأثير الصاعقة للفوز" },
+    desc: { tr: "Tam 50 yapınca şimşekli bitiriş animasyonu", en: "Epic lightning burst on exact 50 win", de: "Blitz-Animation bei genau 50", es: "Explosión de rayos al ganar con 50", ar: "انفجار صاعقة عند الفوز بـ 50" },
+    priceDisplay: { tr: "₺44,99", en: "$1.79", de: "1,79 €", es: "1,79 €", ar: "$1.79" },
+  },
+  {
+    sku: "elli_title_hunter",
+    icon: "🏹",
+    title: { tr: "50 Avcısı Ünvanı & Çerçeve", en: "50 Hunter Title & Frame", de: "50-Jäger Titel & Rahmen", es: "Título Cazador 50", ar: "لقب صياد 50 وإطار" },
+    desc: { tr: "Top 50 listesinde parlayan özel rozet", en: "Glowing badge in Global Top 50", de: "Leuchtendes Abzeichen in Top 50", es: "Insignia brillante en Top 50", ar: "شارة مضيئة في قائمة أفضل 50" },
+    priceDisplay: { tr: "₺29,99", en: "$0.99", de: "0,99 €", es: "0,99 €", ar: "$0.99" },
+  },
+
+  {
     sku: 'elli_no_ads',
     icon: '🚫',
     title: { tr: 'Reklamları Kaldır', en: 'Remove Ads', de: 'Werbung entfernen', es: 'Eliminar Anuncios', ar: 'إزالة الإعلانات' },
