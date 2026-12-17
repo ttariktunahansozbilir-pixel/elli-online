@@ -295,13 +295,17 @@ export default function App() {
   const validTargets = useMemo(() => (!game?.pendingCard || !isMyTurn ? [] : getValidPlacements(game.blocks, game.pendingCard)), [game, isMyTurn]);
   const canOpenNewBlock = validTargets.some((target) => target.kind === 'new');
   const tableTotal = useMemo(() => (game ? calculateTableTotal(game.blocks) : 0), [game]);
-  const deckStats = useMemo(() => {
-    if (!game) return { x2: 0, x4: 0, high: 0 };
-    return {
-      x2: game.deck.filter((c) => c.type === "mult" && c.value === 2).length,
-      x4: game.deck.filter((c) => c.type === "mult" && c.value === 4).length,
-      high: game.deck.filter((c) => c.type === "number" && c.value >= 7).length,
+  const deckCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0,
+      "x2": 0, "x4": 0,
     };
+    if (!game) return counts;
+    for (const c of game.deck) {
+      const key = c.type === "mult" ? `x${c.value}` : String(c.value);
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    return counts;
   }, [game]);
 
   const rankTier = useMemo(() => getRankTier(profile?.rp ?? 0), [profile?.rp]);
@@ -742,9 +746,17 @@ export default function App() {
                 </span>
               </div>
               <div className="deck-counter-bar">
-                <span className="deck-pill">×2: <b>{deckStats.x2}</b></span>
-                <span className="deck-pill">×4: <b>{deckStats.x4}</b></span>
-                <span className="deck-pill">7–9: <b>{deckStats.high}</b></span>
+                {["1","2","3","4","5","6","7","8","9","10"].map((num) => (
+                  <span key={num} className={`deck-pill ${(deckCounts[num] || 0) === 0 ? "empty" : ""}`}>
+                    {num}:<b>{deckCounts[num] || 0}</b>
+                  </span>
+                ))}
+                <span className={`deck-pill mult ${(deckCounts.x2 || 0) === 0 ? "empty" : ""}`}>
+                  ×2:<b>{deckCounts.x2 || 0}</b>
+                </span>
+                <span className={`deck-pill mult ${(deckCounts.x4 || 0) === 0 ? "empty" : ""}`}>
+                  ×4:<b>{deckCounts.x4 || 0}</b>
+                </span>
               </div>
               <div className="progress-track">
                 <div

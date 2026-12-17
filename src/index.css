@@ -710,3 +710,26 @@ body { background: var(--bg-outer); font-family: -apple-system, BlinkMacSystemFo
 .deck-pill b {
   color: #fde047;
 }
+
+/* === v1.8: DETAYLI KALAN KART SAYACI (1-9, x2, x4) === */
+.deck-counter-bar {
+  display: grid !important;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px !important;
+  padding: 5px 6px !important;
+  font-size: 10px !important;
+}
+.deck-pill {
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 2px 3px;
+  white-space: nowrap;
+}
+.deck-pill.empty {
+  opacity: 0.3;
+  text-decoration: line-through;
+}
+.deck-pill.mult b {
+  color: #f472b6;
+}
