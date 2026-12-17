@@ -650,3 +650,40 @@ body { background: var(--bg-outer); font-family: -apple-system, BlinkMacSystemFo
 .hand-pill.c-high { color: #b91c1c !important; }
 .hand-pill.c-mid { color: #1d4ed8 !important; }
 .hand-pill.c-low { color: #0f766e !important; }
+
+/* === v1.6: KÖŞE İNDEKSLİ GERÇEK OYUN KARTI & CANLI EMOJİ === */
+.mini-card::after {
+  content: attr(data-val);
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0.85;
+}
+.hero-card::after {
+  content: attr(data-val);
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0.85;
+}
+.emote-sender-tag {
+  position: fixed;
+  top: 37%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(15, 23, 42, 0.82);
+  color: #fde047;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px solid #fbbf24;
+  z-index: 91;
+  pointer-events: none;
+}

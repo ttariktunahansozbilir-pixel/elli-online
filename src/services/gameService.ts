@@ -97,6 +97,7 @@ export async function openRewardChest(uid: string): Promise<{ profile: UserProfi
       ...p,
       chestsAvailable: p.chestsAvailable - 1,
       unlockedThemes: nextThemes,
+      ownedSkus: opts.sku ? Array.from(new Set([...(p.ownedSkus || []), opts.sku])) : (p.ownedSkus || []),
       xp: nextXp,
       rp: nextRp,
       updatedAt: Date.now(),
@@ -328,9 +329,17 @@ export async function purchaseStoreProduct(uid: string, sku: string, themeId?: s
 
 import { PrivateRoom } from '../game/types';
 
+export async function sendTableEmote(gameId: string, uid: string, nickname: string, emote: string): Promise<void> {
+  const ref = doc(db, "games", gameId);
+  await setDoc(ref, {
+    lastEmote: { id: `em_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, uid, nickname, emote, timestamp: Date.now() },
+    updatedAt: Date.now(),
+  }, { merge: true }).catch(() => {});
+}
+
 export async function purchaseStoreProductV2(
   uid: string,
-  opts: { themeId?: string; chestsGrant?: number; removesAds?: boolean; grantsVip?: boolean }
+  opts: { sku?: string; themeId?: string; chestsGrant?: number; removesAds?: boolean; grantsVip?: boolean }
 ): Promise<UserProfile | null> {
   const ref = doc(db, 'players', uid);
   let updatedProfile: UserProfile | null = null;

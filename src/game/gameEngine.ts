@@ -142,7 +142,9 @@ export function runBotTurn(state: GameState, now: number = Date.now(), rng: () =
   const tier = getRankTier(bot.rp ?? state.avgRp ?? 0);
   const makeMistake = rng() < tier.botMistakeRate;
 
+  const opponentNearWin = state.players.some((p) => p.uid !== bot.uid && p.total + tableTotal === TARGET_SCORE);
   if (state.blocks.length > 0) {
+    if (opponentNearWin && projected < TARGET_SCORE && !makeMistake) return actionTakeTable(state, now);
     if (projected === TARGET_SCORE && !makeMistake) return actionTakeTable(state, now);
     if (projected < TARGET_SCORE && (projected >= 36 || state.blocks.length >= 7) && !makeMistake) return actionTakeTable(state, now);
     if (makeMistake && tableTotal > 0 && rng() < 0.35) return actionTakeTable(state, now);

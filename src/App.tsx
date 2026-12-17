@@ -7,7 +7,7 @@ import { Card, GameState, PrivateRoom, UserProfile } from './game/types';
 import {
   createPrivateRoom, executeGameMove, fetchGlobalLeaderboard, joinMatchmakingQueue, joinPrivateRoom,
   leaveMatchmakingQueue, leavePrivateRoom, loadOrCreateUserProfile, openRewardChest, pingGamePresence,
-  purchaseStoreProductV2, recordMatchOutcome, selectActiveTheme, sendQueueHeartbeat, startPrivateRoomMatch,
+  purchaseStoreProductV2, recordMatchOutcome, selectActiveTheme, sendTableEmote, sendQueueHeartbeat, startPrivateRoomMatch,
   subscribeGame, subscribePrivateRoom, subscribeQueue, tryStartMatch, updateUserNickname
 } from './services/gameService';
 import { soundFx } from './services/soundFx';
@@ -46,6 +46,8 @@ export default function App() {
   const [toastText, setToastText] = useState<string | null>(null);
   const [floatingPopup, setFloatingPopup] = useState<{ id: number; text: string; bust?: boolean } | null>(null);
   const [lastShownEventId, setLastShownEventId] = useState<string | null>(null);
+  const [lastShownEmoteId, setLastShownEmoteId] = useState<string | null>(null);
+  const [activeEmoteSender, setActiveEmoteSender] = useState<string | null>(null);
   const [chestReward, setChestReward] = useState<string | null>(null);
   const [activeEmotePopup, setActiveEmotePopup] = useState<string | null>(null);
   const [ownedSkus, setOwnedSkus] = useState<string[]>(() => JSON.parse(localStorage.getItem("elli_owned_skus") || "[]"));
@@ -168,6 +170,12 @@ export default function App() {
         });
       }
 
+      if (g.lastEmote && g.lastEmote.id !== lastShownEmoteId) {
+        setLastShownEmoteId(g.lastEmote.id);
+        setActiveEmotePopup(g.lastEmote.emote);
+        setActiveEmoteSender(g.lastEmote.nickname);
+        setTimeout(() => { setActiveEmotePopup(null); setActiveEmoteSender(null); }, 1300);
+      }
       if (g.lastEvent && g.lastEvent.id !== lastShownEventId) {
         setLastShownEventId(g.lastEvent.id);
         setToastText(g.lastEvent.text);
@@ -294,7 +302,7 @@ export default function App() {
   return (
     <div className={`mobile-shell ${boardThemeClass}`}>
       {toastText && <div className="toast-banner">{toastText}</div>}
-      {activeEmotePopup && <div className="emote-toast">{activeEmotePopup}</div>}
+      {activeEmotePopup && (<>{activeEmoteSender && <div className="emote-sender-tag">{activeEmoteSender}</div>}<div className="emote-toast">{activeEmotePopup}</div></>)}
       {floatingPopup && (
         <div key={floatingPopup.id} className={`floating-score ${floatingPopup.bust ? 'bust' : ''}`}>
           {floatingPopup.text}
@@ -505,6 +513,7 @@ export default function App() {
                         if (!uid || alreadyOwned) return;
                         soundFx.playWin();
                         const nextProf = await purchaseStoreProductV2(uid, {
+                          sku: prod.sku,
                           themeId: prod.themeId,
                           chestsGrant: prod.chestsGrant,
                           removesAds: prod.removesAds,
@@ -675,7 +684,7 @@ export default function App() {
                     <>
                       <div className="card-stack">
                         {block.cards.map((c) => (
-                          <div key={c.id} className={`mini-card ${getCardColorClass(c)}`}>
+                          <div key={c.id} className={`mini-card ${getCardColorClass(c)}`} data-val={formatCard(c)}>
                             {formatCard(c)}
                           </div>
                         ))}
@@ -693,7 +702,7 @@ export default function App() {
           {game.pendingCard && isMyTurn && (
             <div className="panel pending-stage">
               <div style={{ fontSize: 13, fontWeight: 900 }}>✨ {t.drawnCard} ✨</div>
-              <div key={game.pendingCard.id} className={`hero-card ${getCardColorClass(game.pendingCard)}`}>
+              <div key={game.pendingCard.id} className={`hero-card ${getCardColorClass(game.pendingCard)}`} data-val={formatCard(game.pendingCard)}>
                 {formatCard(game.pendingCard)}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700 }}>{t.placeHint}</div>
@@ -751,8 +760,10 @@ export default function App() {
                   className="emote-btn"
                   onClick={() => {
                     soundFx.playFlip();
+                    if (gameId && uid && me) sendTableEmote(gameId, uid, me.nickname, em);
                     setActiveEmotePopup(em);
-                    setTimeout(() => setActiveEmotePopup(null), 1100);
+                    setActiveEmoteSender(me?.nickname ?? nickname);
+                    setTimeout(() => { setActiveEmotePopup(null); setActiveEmoteSender(null); }, 1300);
                   }}
                 >{em}</button>
               ))}

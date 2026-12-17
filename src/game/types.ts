@@ -6,11 +6,13 @@ export interface PlayerState {
   rp?: number; level?: number; isVip?: boolean;
 }
 export interface GameEvent { id: string; text: string; timestamp: number; }
+export interface TableEmote { id: string; uid: string; nickname: string; emote: string; timestamp: number; }
 export type GameStatus = 'playing' | 'finished';
 export interface GameState {
   id: string; status: GameStatus; playerIds: string[]; players: PlayerState[];
   deck: Card[]; blocks: Block[]; turnIndex: number; turnDeadline: number;
-  pendingCard: Card | null; winnerUid: string | null; lastEvent: GameEvent | null; updatedAt: number;
+  pendingCard: Card | null; winnerUid: string | null; lastEvent: GameEvent | null;
+  lastEmote?: TableEmote | null; updatedAt: number;
   avgRp?: number; isPrivate?: boolean;
 }
 export type PlacementTarget = { kind: 'new' } | { kind: 'existing'; blockIndex: number };
@@ -30,6 +32,7 @@ export interface UserProfile {
   unlockedThemes: string[];
   activeTheme: string;
   unlockedAchievements: string[];
+  ownedSkus?: string[];
   adsRemoved?: boolean;
   isVip?: boolean;
   updatedAt: number;
